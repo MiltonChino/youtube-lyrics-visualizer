@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-const LyricsVisualizer = ({ lyrics, currentTime }) => {
+const LyricsVisualizer = ({ lyrics, currentTime, onUpdateLyric }) => {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [editMode, setEditMode] = useState(false);
   const esSectionRef = useRef(null);
   const enSectionRef = useRef(null);
   const esLineRefs = useRef([]);
@@ -21,8 +22,10 @@ const LyricsVisualizer = ({ lyrics, currentTime }) => {
     }
   }, [currentTime, lyrics, activeIndex]);
 
-  // Handle auto-scroll synchronization
+  // Handle auto-scroll synchronization (skip when editing)
   useEffect(() => {
+    if (editMode) return;
+
     // Scroll Spanish lyric into center
     if (esLineRefs.current[activeIndex]) {
       esLineRefs.current[activeIndex].scrollIntoView({
@@ -37,13 +40,28 @@ const LyricsVisualizer = ({ lyrics, currentTime }) => {
         block: 'center'
       });
     }
-  }, [activeIndex]);
+  }, [activeIndex, editMode]);
+
+  const handleEsChange = (index, value) => {
+    if (onUpdateLyric) {
+      onUpdateLyric(index, value);
+    }
+  };
 
   return (
     <>
       {/* Spanish Column */}
       <div className="lyric-column" ref={esSectionRef}>
-        <h2>Español</h2>
+        <div className="lyric-column-header">
+          <h2>Español</h2>
+          <button
+            className={`btn-edit ${editMode ? 'active' : ''}`}
+            onClick={() => setEditMode(!editMode)}
+            title={editMode ? 'Stop editing' : 'Edit translations'}
+          >
+            {editMode ? '✓ Done' : '✏️ Edit'}
+          </button>
+        </div>
         <div className="lyrics-scroll-area">
           {lyrics.map((lyric, index) => (
             <div 
@@ -51,7 +69,17 @@ const LyricsVisualizer = ({ lyrics, currentTime }) => {
               ref={(el) => (esLineRefs.current[index] = el)}
               className={`lyric-line ${index === activeIndex ? 'active' : ''}`}
             >
-              {lyric.es}
+              {editMode ? (
+                <input
+                  type="text"
+                  className="lyric-edit-input"
+                  value={lyric.es}
+                  onChange={(e) => handleEsChange(index, e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              ) : (
+                lyric.es
+              )}
             </div>
           ))}
         </div>
@@ -59,7 +87,9 @@ const LyricsVisualizer = ({ lyrics, currentTime }) => {
 
       {/* English Column */}
       <div className="lyric-column" ref={enSectionRef}>
-        <h2>English</h2>
+        <div className="lyric-column-header">
+          <h2>English</h2>
+        </div>
         <div className="lyrics-scroll-area">
           {lyrics.map((lyric, index) => (
             <div 
